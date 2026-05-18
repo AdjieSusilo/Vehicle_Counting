@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Vehicle Counting YOLO</title>
+    <link rel="stylesheet" href="/static/styles.css?v=5">
+  </head>
+  <body>
+    <main class="shell">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">YOLOv5 + DeepSORT</p>
+          <h1>Vehicle Counting</h1>
+        </div>
+        <nav class="tabs" aria-label="Menu utama">
+          <button class="tab active" data-tab="upload">Upload Video</button>
+          <button class="tab" data-tab="player">Live Player</button>
+        </nav>
+      </header>
+
+      <section id="upload" class="panel active" aria-labelledby="upload-title">
+        <div class="upload-layout">
+          <div class="source-stack">
+            <form id="uploadForm" class="upload-box compact">
+              <h2 id="upload-title">Upload Video</h2>
+              <label class="drop-zone" for="videoInput">
+                <input id="videoInput" name="video" type="file" accept="video/*">
+                <span class="drop-icon">+</span>
+                <strong id="fileLabel">Pilih video</strong>
+                <small>MP4, MOV, AVI, MKV, WEBM</small>
+              </label>
+              <div class="actions">
+                <button class="primary" type="submit">Analisis</button>
+                <button class="secondary" id="sampleButton" type="button">Video Contoh</button>
+              </div>
+            </form>
+
+            <section class="live-box" aria-labelledby="live-source-title">
+              <h2 id="live-source-title">Live URL</h2>
+              <div class="url-row">
+                <input id="liveUrl" type="url" placeholder="Paste URL CCTV lengkap" value="https://scctv.karanganyarkab.go.id/zm/cgi-bin/nph-zms?scale=100&amp;monitor=62&amp;auth=578288c2894c0cff73a97ee5fb0f3cb3&amp;rand=1678761874">
+                <button class="secondary" id="snapshotButton" type="button">Ambil Frame</button>
+              </div>
+              <div class="line-toolbar">
+                <button class="line-button active incoming-mode" id="incomingLineButton" type="button">Incoming</button>
+                <button class="line-button outgoing-mode" id="outgoingLineButton" type="button">Outgoing</button>
+                <button class="secondary" id="clearLinesButton" type="button">Reset Garis</button>
+                <button class="primary" id="startLiveButton" type="button">Mulai Live</button>
+              </div>
+              <div class="canvas-wrap">
+                <canvas id="lineCanvas"></canvas>
+                <div id="canvasEmpty" class="canvas-empty">Frame live akan tampil di sini.</div>
+              </div>
+            </section>
+          </div>
+
+          <aside class="status-panel">
+            <div class="status-header">
+              <span>Status</span>
+              <strong id="statusText">Idle</strong>
+            </div>
+            <div class="progress-track">
+              <div id="progressBar" class="progress-bar"></div>
+            </div>
+            <div class="meta-grid">
+              <div>
+                <span>Frame</span>
+                <strong id="frameText">0 / 0</strong>
+              </div>
+              <div>
+                <span>Video</span>
+                <strong id="sourceText">-</strong>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="player" class="panel" aria-labelledby="player-title">
+        <div class="player-grid">
+          <div class="player-stage">
+            <div class="player-title-row">
+              <h2 id="player-title">Live Player</h2>
+              <span id="playerBadge" class="badge">Menunggu video</span>
+            </div>
+            <video id="resultVideo" controls playsinline></video>
+            <img id="liveStream" alt="Live analysis stream">
+            <div id="emptyPlayer" class="empty-state">Belum ada hasil analisis.</div>
+          </div>
+
+          <aside class="counter-panel">
+            <div class="counter incoming">
+              <span>Incoming</span>
+              <strong id="incomingCount">0</strong>
+            </div>
+            <div class="counter outgoing">
+              <span>Outgoing</span>
+              <strong id="outgoingCount">0</strong>
+            </div>
+            <div class="log-box">
+              <span>Log</span>
+              <pre id="logText"></pre>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <script src="/static/app.js?v=5"></script>
+  </body>
+</html>

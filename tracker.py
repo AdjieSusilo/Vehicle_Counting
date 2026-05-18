@@ -16,6 +16,7 @@ import sys
 sys.path.insert(0, './yolov5')
 
 import argparse
+import json
 import os
 import platform
 import shutil
@@ -96,6 +97,8 @@ def detect(opt):
 
     # Set Dataloader
     vid_path, vid_writer = None, None
+    count_records = []
+    output_fps = 0
     # Check if environment supports image displays
     if show_vid:
         show_vid = check_imshow()
@@ -220,44 +223,47 @@ def detect(opt):
                 deepsort.increment_ages()
                 LOGGER.info('No detections')
 
-            # Stream results
+            # Stream/save results
             im0 = annotator.result()
+            # Left Lane Line
+            cv2.line(im0, (0, h-300), (600, h-300), (255,0,0), thickness=3)
+
+            # Right Lane Line
+            cv2.line(im0,(680,h-300),(w,h-300),(0,0,255),thickness=3)
+            
+            thickness = 3 # font thickness
+            font = cv2.FONT_HERSHEY_SIMPLEX
+            fontScale = 1.2 
+            cv2.putText(im0, "Outgoing Traffic:  "+str(up_count), (60, 150), font, 
+               fontScale, (0,0,255), thickness, cv2.LINE_AA)
+
+            cv2.putText(im0, "Incoming Traffic:  "+str(down_count), (700,150), font, 
+               fontScale, (255,0,0), thickness, cv2.LINE_AA)
+            
+            # -- Uncomment the below lines to computer car and truck count --
+            # It is the count of both incoming and outgoing vehicles 
+            
+            #Objects 
+            # cv2.putText(im0, "Cars:  "+str(car_count), (60, 250), font, 
+            #    1.5, (20,255,0), 3, cv2.LINE_AA)                
+
+            # cv2.putText(im0, "Trcuks:  "+str(truck_count), (60, 350), font, 
+            #    1.5, (20,255,0), 3, cv2.LINE_AA)  
+            
+            end_time = time.time()
+            fps = 1 / (end_time - start_time)
+            cv2.putText(im0, "FPS: " + str(int(fps)), (10, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
+
+            count_records.append({
+                "frame": frame_idx + 1,
+                "incoming": down_count,
+                "outgoing": up_count,
+                "cars": car_count,
+                "trucks": truck_count,
+            })
+
+            im0 = cv2.resize(im0, (1000,700))
             if show_vid:
-                global up_count,down_count
-                color=(0,0,255)
-                # print(f"Shape: {im0.shape}")
-
-                # Left Lane Line
-                cv2.line(im0, (0, h-300), (600, h-300), (255,0,0), thickness=3)
-
-                # Right Lane Line
-                cv2.line(im0,(680,h-300),(w,h-300),(0,0,255),thickness=3)
-                
-                thickness = 3 # font thickness
-                font = cv2.FONT_HERSHEY_SIMPLEX
-                fontScale = 1.2 
-                cv2.putText(im0, "Outgoing Traffic:  "+str(up_count), (60, 150), font, 
-                   fontScale, (0,0,255), thickness, cv2.LINE_AA)
-
-                cv2.putText(im0, "Incoming Traffic:  "+str(down_count), (700,150), font, 
-                   fontScale, (255,0,0), thickness, cv2.LINE_AA)
-                
-                # -- Uncomment the below lines to computer car and truck count --
-                # It is the count of both incoming and outgoing vehicles 
-                
-                #Objects 
-                # cv2.putText(im0, "Cars:  "+str(car_count), (60, 250), font, 
-                #    1.5, (20,255,0), 3, cv2.LINE_AA)                
-
-                # cv2.putText(im0, "Trcuks:  "+str(truck_count), (60, 350), font, 
-                #    1.5, (20,255,0), 3, cv2.LINE_AA)  
-                
-                end_time = time.time()
-                fps = 1 / (end_time - start_time)
-                cv2.putText(im0, "FPS: " + str(int(fps)), (10, 50), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2)
-
-
-                im0 = cv2.resize(im0, (1000,700))
                 try :
                     cv2.imshow('iKurious Traffic Management', im0)
                     if cv2.waitKey(1) % 256 == 27:  # ESC code 
@@ -274,10 +280,12 @@ def detect(opt):
                         vid_writer.release()  # release previous video writer
                     if vid_cap:  # video
                         fps = vid_cap.get(cv2.CAP_PROP_FPS)
+                        output_fps = fps
                         w = int(vid_cap.get(cv2.CAP_PROP_FRAME_WIDTH))
                         h = int(vid_cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
                     else:  # stream
                         fps, w, h = 30, im0.shape[1], im0.shape[0]
+                        output_fps = fps
                     vid_writer = cv2.VideoWriter(save_path, cv2.VideoWriter_fourcc(*'mp4v'), fps, (1000,700))
                 vid_writer.write(im0)
 
@@ -287,6 +295,21 @@ def detect(opt):
         per image at shape {(1, 3, *imgsz)}' % t)
     if save_txt or save_vid:
         print('Results saved to %s' % save_path)
+        if opt.save_counts and count_records:
+            counts_path = Path(save_path).with_suffix(".counts.json")
+            counts = {
+                "fps": output_fps or 0,
+                "total_frames": len(count_records),
+                "final": {
+                    "incoming": down_count,
+                    "outgoing": up_count,
+                    "cars": car_count,
+                    "trucks": truck_count,
+                },
+                "frames": count_records,
+            }
+            counts_path.write_text(json.dumps(counts), encoding="utf-8")
+            print('Counts saved to %s' % counts_path)
         if platform == 'darwin':  # MacOS
             os.system('open ' + save_path)
 
@@ -356,9 +379,10 @@ if __name__ == '__main__':
     parser.add_argument('--iou-thres', type=float, default=0.5, help='IOU threshold for NMS')
     parser.add_argument('--fourcc', type=str, default='mp4v', help='output video codec (verify ffmpeg support)')
     parser.add_argument('--device', default='', help='cuda device, i.e. 0 or 0,1,2,3 or cpu')
-    parser.add_argument('--show-vid', default='store_true', action='store_true', help='display tracking video results')
+    parser.add_argument('--show-vid', action='store_true', help='display tracking video results')
     parser.add_argument('--save-vid', action='store_true', help='save video tracking results')
     parser.add_argument('--save-txt', action='store_true', help='save MOT compliant results to *.txt')
+    parser.add_argument('--save-counts', action='store_true', help='save per-frame count timeline to *.counts.json')
     # class 0 is person, 1 is bycicle, 2 is car... 79 is oven
     parser.add_argument('--classes', nargs='+', type=int, help='filter by class: --class 0, or --class 16 17')
     parser.add_argument('--agnostic-nms', action='store_true', help='class-agnostic NMS')

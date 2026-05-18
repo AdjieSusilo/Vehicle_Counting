@@ -10,9 +10,17 @@ videos
 
 # Mac file 
 .DS_Store
+__pycache__/
 
 # Virtual Environment
 env
+.venv
 
 # Model weight
 yolov5s.pt
+
+# Local cache and generated preview
+.cache
+input_preview.mp4
+web/uploads
+web/outputs
